@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proyecta tu Inversión | Jabes FX</title>
+<meta name="description" content="Descubre cuánto podría crecer tu dinero en 6, 12 o 18 meses invirtiendo con Jabes FX, comparado con no invertir o dejarlo en el banco.">
+
+<!-- ============================================================
+  CONFIGURACIÓN DEL ASESOR
+  Esta es la ÚNICA sección que cambia entre copias del sitio.
+  Todo lo demás (Notion, diseño, lógica) es idéntico para todos los asesores.
+============================================================= -->
+<script>
+  window.ASESOR_CONFIG = {
+    asesorId: "diana-silva",                 // identificador único, así filtras por asesor en Notion
+    asesorNombre: "Diana Silva",
+    whatsappAsesor: "522229806504",          // con lada país, sin +
+    whatsappMensaje: "Hola {nombre}, soy {asesor} de Jabes FX. Vi que generaste tu proyección de inversión, ¿te gustaria conocer tu cotización oficial?"
+  };
+
+  // Tasas mensuales usadas para las proyecciones (ajustables)
+  window.TASAS_CONFIG = {
+    sinInvertir: 0,        // guardado sin rendimiento
+    banco: 0.004,          // ahorro tradicional ~4.9% anual
+    jabesFx: 0.03           // copytrading, dentro del rango 2.5%-9% mensual publicado
+  };
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+
+<style>
+  :root{
+    --bg:#0A1220; --bg-alt:#0F1C30; --card:#132238; --border:rgba(255,255,255,0.08);
+    --gold:#D4A537; --gold-light:#E8C468; --teal:#33C7C0; --danger:#E6605B; --success:#3BB273;
+    --text:#F4F1E8; --text-dim:#A9B4C4; --radius:16px;
+    --font-display:'Sora',sans-serif; --font-body:'Inter',sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font-family:var(--font-body); line-height:1.6; min-height:100vh;}
+  h1,h2,h3{font-family:var(--font-display); font-weight:700;}
+  .wrap{max-width:1040px; margin:0 auto; padding:0 20px;}
+  img{max-width:100%;}
+
+  header{padding:24px 0; text-align:center; border-bottom:1px solid var(--border);}
+  .logo{font-family:var(--font-display); font-weight:800; font-size:20px;}
+  .logo span{color:var(--gold);}
+
+  .stage{padding:48px 0 80px;}
+
+  /* Stepper */
+  .stepper{display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:36px;}
+  .step-dot{
+    width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:14px; background:var(--card); border:1px solid var(--border); color:var(--text-dim);
+  }
+  .step-dot.active{background:var(--gold); color:#1A1300; border-color:var(--gold);}
+  .step-dot.done{background:var(--teal); color:#04201F; border-color:var(--teal);}
+  .step-line{width:56px; height:2px; background:var(--border);}
+  .step-labels{display:flex; justify-content:center; gap:0; margin-bottom:6px; font-size:12.5px; color:var(--text-dim);}
+
+  .panel{
+    max-width:560px; margin:0 auto; background:var(--card); border:1px solid var(--border);
+    border-radius:var(--radius); padding:40px 36px;
+  }
+  .panel h2{font-size:26px; margin-bottom:10px; text-align:center;}
+  .panel p.sub{text-align:center; color:var(--text-dim); font-size:14.5px; margin-bottom:28px;}
+
+  .field{margin-bottom:18px;}
+  .field label{display:block; font-size:13.5px; color:var(--text-dim); margin-bottom:6px;}
+  .field input{
+    width:100%; padding:13px 14px; border-radius:10px; border:1px solid var(--border);
+    background:var(--bg); color:var(--text); font-family:var(--font-body); font-size:15px;
+  }
+  .field input:focus{outline:2px solid var(--gold); outline-offset:1px;}
+  .wa-row{display:flex; gap:10px;}
+  .wa-prefix{
+    padding:13px 14px; border-radius:10px; border:1px solid var(--border); background:var(--bg);
+    color:var(--gold-light); font-weight:600;
+  }
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%;
+    padding:16px; border-radius:999px; font-weight:600; font-size:15.5px; border:none; cursor:pointer;
+    transition:transform .15s ease;
+  }
+  .btn:hover{transform:translateY(-2px);}
+  .btn-primary{background:linear-gradient(135deg,var(--gold-light),var(--gold)); color:#1A1300;}
+  .btn-secondary{background:transparent; border:1px solid var(--border); color:var(--text);}
+  .btn-whatsapp{background:var(--success); color:#fff;}
+
+  /* Paso 2: calculando */
+  .loading{text-align:center; padding:60px 20px;}
+  .spinner{
+    width:56px; height:56px; border-radius:50%; border:4px solid var(--border); border-top-color:var(--gold);
+    margin:0 auto 24px; animation:spin 1s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loading .msg{color:var(--text-dim); font-size:14.5px; min-height:20px;}
+
+  /* Modal privacidad */
+  .overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(3px);
+    display:none; align-items:center; justify-content:center; z-index:100; padding:20px;
+  }
+  .overlay.show{display:flex;}
+  .modal{
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    max-width:420px; padding:32px; text-align:center;
+  }
+  .modal .shield{font-size:32px; margin-bottom:14px;}
+  .modal h3{font-size:19px; margin-bottom:12px;}
+  .modal p{color:var(--text-dim); font-size:14.5px; margin-bottom:24px;}
+  .modal .actions{display:flex; flex-direction:column; gap:10px;}
+
+  /* Resultados */
+  .results-head{text-align:center; margin-bottom:32px;}
+  .results-head h2{font-size:28px; margin-bottom:8px;}
+  .results-head p{color:var(--text-dim); font-size:15px; max-width:560px; margin:0 auto;}
+  .results-head b{color:var(--gold-light);}
+
+  .horizonte{display:flex; justify-content:center; gap:10px; margin-bottom:32px;}
+  .horizonte button{
+    padding:10px 22px; border-radius:999px; border:1px solid var(--border); background:var(--card);
+    color:var(--text-dim); font-weight:600; cursor:pointer; font-size:14px;
+  }
+  .horizonte button.active{background:var(--gold); color:#1A1300; border-color:var(--gold);}
+
+  .chart-card{
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:24px; margin-bottom:32px;
+  }
+  .chart-card canvas{max-height:280px;}
+
+  .grid-3{display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-bottom:36px;}
+  .scenario{
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:24px;
+  }
+  .scenario.recomendado{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold);}
+  .scenario .tag{font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--text-dim); font-weight:600;}
+  .scenario .tag.gold{color:var(--gold-light);}
+  .scenario .amount{font-family:var(--font-display); font-size:26px; margin:10px 0 14px;}
+  .scenario ul{list-style:none; display:flex; flex-direction:column; gap:8px; font-size:13.5px; color:var(--text-dim);}
+  .scenario ul li.bad::before{content:"✕ "; color:var(--danger);}
+  .scenario ul li.good::before{content:"✓ "; color:var(--teal);}
+
+  .final-ctas{display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin-bottom:40px;}
+  .final-ctas .btn{width:auto; padding:16px 30px;}
+
+  .disclaimer{text-align:center; font-size:12px; color:var(--text-dim); max-width:600px; margin:0 auto;}
+
+  .hidden{display:none;}
+
+  @media (max-width:720px){
+    .grid-3{grid-template-columns:1fr;}
+    .panel{padding:30px 22px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">THE<span>JABES</span>FX</div>
+</header>
+
+<div class="stage wrap">
+
+  <!-- Stepper -->
+  <div class="stepper" id="stepper">
+    <div class="step-dot active" id="dot-1">1</div>
+    <div class="step-line"></div>
+    <div class="step-dot" id="dot-2">2</div>
+    <div class="step-line"></div>
+    <div class="step-dot" id="dot-3">3</div>
+  </div>
+
+  <!-- ============ PASO 1: DATOS ============ -->
+  <section id="paso-1">
+    <div class="panel">
+      <h2>Proyecta tu Inversión</h2>
+      <p class="sub">Descubre cuánto podría crecer tu dinero con nosotros, frente a dejarlo en el banco o no invertirlo. Ingresa tus datos para comenzar.</p>
+
+      <div class="field">
+        <label>Tu nombre</label>
+        <input type="text" id="in-nombre" placeholder="Ej. Ana Torres">
+      </div>
+      <div class="field">
+        <label>Capital inicial disponible (USD)</label>
+        <input type="number" id="in-capital" placeholder="Ej. 500" min="0">
+      </div>
+      <div class="field">
+        <label>Aportación mensual deseada (USD)</label>
+        <input type="number" id="in-aportacion" placeholder="Ej. 100" min="0">
+      </div>
+      <div class="field">
+        <label>WhatsApp</label>
+        <div class="wa-row">
+          <span class="wa-prefix">+52</span>
+          <input type="tel" id="in-whatsapp" placeholder="10 dígitos">
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="btn-continuar">Ver mi proyección →</button>
+      <p id="error-msg" class="disclaimer hidden" style="color:var(--danger); margin-top:12px;"></p>
+    </div>
+  </section>
+
+  <!-- ============ PASO 2: CALCULANDO ============ -->
+  <section id="paso-2" class="hidden">
+    <div class="panel loading">
+      <div class="spinner"></div>
+      <h2>Calculando tu proyección…</h2>
+      <p class="msg" id="loading-msg">Analizando escenarios de inversión</p>
+    </div>
+  </section>
+
+  <!-- ============ PASO 3: RESULTADOS ============ -->
+  <section id="paso-3" class="hidden">
+    <div class="results-head">
+      <h2>¡Hola, <span id="out-nombre">-</span>!</h2>
+      <p>Esta es tu proyección estimada invirtiendo con <b>Jabes FX</b>, comparada con no invertir tu dinero o dejarlo en una cuenta de banco tradicional.</p>
+    </div>
+
+    <div class="horizonte">
+      <button data-meses="6">6 meses</button>
+      <button data-meses="12" class="active">12 meses</button>
+      <button data-meses="18">18 meses</button>
+    </div>
+
+    <div class="chart-card">
+      <canvas id="grafico"></canvas>
+    </div>
+
+    <div class="grid-3">
+      <div class="scenario">
+        <div class="tag">Sin invertir</div>
+        <div class="amount" id="out-sin">$0</div>
+        <ul>
+          <li class="bad">Tu dinero pierde poder adquisitivo frente a la inflación.</li>
+          <li class="bad">No genera ningún rendimiento.</li>
+          <li class="bad">No tienes seguimiento ni estrategia.</li>
+        </ul>
+      </div>
+      <div class="scenario">
+        <div class="tag">Banco tradicional</div>
+        <div class="amount" id="out-banco">$0</div>
+        <ul>
+          <li class="bad">Rendimiento muy por debajo de la inflación real.</li>
+          <li class="bad">Sin acompañamiento ni estrategia activa.</li>
+          <li class="good">Acceso inmediato a tu dinero.</li>
+        </ul>
+      </div>
+      <div class="scenario recomendado">
+        <div class="tag gold">Jabes FX · Recomendado</div>
+        <div class="amount" id="out-jabes">$0</div>
+        <ul>
+          <li class="good">Brokers regulados por FCA, CySEC y ASIC.</li>
+          <li class="good">Gestión profesional de tu capital.</li>
+          <li class="good">Seguimiento personalizado con tu asesor.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="final-ctas">
+      <a class="btn btn-primary" id="btn-cotizacion" href="#">Quiero mi cotización oficial</a>
+      <a class="btn btn-secondary" id="btn-dudas" href="#">Tengo dudas</a>
+    </div>
+
+    <p class="disclaimer">Proyección estimada con fines ilustrativos, no constituye una garantía de rendimiento. Invertir conlleva riesgos; los rendimientos pasados no garantizan resultados futuros.</p>
+  </section>
+
+</div>
+
+<!-- Modal de privacidad -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="shield">🛡️</div>
+    <h3>Aviso de Privacidad</h3>
+    <p id="modal-texto">¿Estás de acuerdo en que un asesor de Jabes FX se ponga en contacto contigo por WhatsApp para darte seguimiento a tu proyección?</p>
+    <div class="actions">
+      <button class="btn btn-primary" id="btn-acepto">Sí, estoy de acuerdo</button>
+      <button class="btn btn-secondary" id="btn-no-acepto">No estoy de acuerdo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const CFG = window.ASESOR_CONFIG;
+  const TASAS = window.TASAS_CONFIG;
+
+  let datos = { nombre:"", whatsapp:"", capital:0, aportacion:0 };
+  let proyecciones = null; // { sinInvertir:[...19], banco:[...19], jabesFx:[...19] }
+  let chart = null;
+  let horizonteActual = 12;
+
+  // ---------- Navegación entre pasos ----------
+  function irAPaso(n){
+    document.getElementById("paso-1").classList.toggle("hidden", n!==1);
+    document.getElementById("paso-2").classList.toggle("hidden", n!==2);
+    document.getElementById("paso-3").classList.toggle("hidden", n!==3);
+    [1,2,3].forEach(function(i){
+      const dot = document.getElementById("dot-"+i);
+      dot.classList.remove("active","done");
+      if(i < n) dot.classList.add("done");
+      if(i === n) dot.classList.add("active");
+    });
+  }
+
+  // ---------- Cálculo de proyecciones (mensual, 18 meses) ----------
+  function calcularSerie(tasaMensual){
+    const serie = [datos.capital];
+    let balance = datos.capital;
+    for(let m=1; m<=18; m++){
+      balance = balance*(1+tasaMensual) + datos.aportacion;
+      serie.push(Math.round(balance));
+    }
+    return serie;
+  }
+
+  function calcularTodo(){
+    proyecciones = {
+      sinInvertir: (function(){
+        const serie=[datos.capital];
+        for(let m=1;m<=18;m++) serie.push(datos.capital + datos.aportacion*m);
+        return serie;
+      })(),
+      banco: calcularSerie(TASAS.banco),
+      jabesFx: calcularSerie(TASAS.jabesFx)
+    };
+  }
+
+  // ---------- Paso 1: validar y avanzar ----------
+  document.getElementById("btn-continuar").addEventListener("click", function(){
+    const nombre = document.getElementById("in-nombre").value.trim();
+    const capital = parseFloat(document.getElementById("in-capital").value) || 0;
+    const aportacion = parseFloat(document.getElementById("in-aportacion").value) || 0;
+    const whatsapp = document.getElementById("in-whatsapp").value.trim();
+    const errorMsg = document.getElementById("error-msg");
+
+    if(!nombre || !whatsapp || aportacion <= 0){
+      errorMsg.textContent = "Completa tu nombre, WhatsApp y una aportación mensual mayor a 0.";
+      errorMsg.classList.remove("hidden");
+      return;
+    }
+    errorMsg.classList.add("hidden");
+
+    datos = { nombre, whatsapp, capital, aportacion };
+    calcularTodo();
+
+    irAPaso(2);
+    const mensajes = [
+      "Analizando escenarios de inversión",
+      "Comparando contra el banco tradicional",
+      "Aplicando brokers regulados por FCA y CySEC",
+      "Preparando tu proyección personalizada"
+    ];
+    let i=0;
+    const loadingMsg = document.getElementById("loading-msg");
+    const interval = setInterval(function(){
+      i = (i+1) % mensajes.length;
+      loadingMsg.textContent = mensajes[i];
+    }, 550);
+
+    setTimeout(function(){
+      clearInterval(interval);
+      document.getElementById("overlay").classList.add("show");
+    }, 2000);
+  });
+
+  // ---------- Modal privacidad ----------
+  document.getElementById("btn-acepto").addEventListener("click", function(){
+    document.getElementById("overlay").classList.remove("show");
+    enviarLead();
+    mostrarResultados();
+    irAPaso(3);
+  });
+
+  document.getElementById("btn-no-acepto").addEventListener("click", function(){
+    document.getElementById("overlay").classList.remove("show");
+    irAPaso(1);
+  });
+
+  // ---------- Enviar lead a Notion (vía Netlify Function) ----------
+  function enviarLead(){
+    fetch("/api/guardar-lead", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({
+        nombre: datos.nombre,
+        whatsapp: "+52" + datos.whatsapp,
+        capital: datos.capital,
+        aportacion: datos.aportacion,
+        asesor: CFG.asesorId,
+        proyeccion18: proyecciones.jabesFx[18]
+      })
+    }).catch(function(err){ console.error("No se pudo guardar el lead:", err); });
+  }
+
+  // ---------- Resultados ----------
+  function fmt(n){
+    return "$" + Math.round(n).toLocaleString("en-US");
+  }
+
+  function mostrarResultados(){
+    document.getElementById("out-nombre").textContent = datos.nombre;
+    actualizarHorizonte(horizonteActual);
+
+    const wa = "https://wa.me/" + CFG.whatsappAsesor + "?text=" + encodeURIComponent(
+      CFG.whatsappMensaje.replace("{nombre}", datos.nombre).replace("{asesor}", CFG.asesorNombre)
+    );
+    document.getElementById("btn-cotizacion").href = wa;
+    document.getElementById("btn-dudas").href = wa;
+  }
+
+  function actualizarHorizonte(meses){
+    horizonteActual = meses;
+    document.querySelectorAll(".horizonte button").forEach(function(b){
+      b.classList.toggle("active", parseInt(b.dataset.meses,10) === meses);
+    });
+
+    document.getElementById("out-sin").textContent = fmt(proyecciones.sinInvertir[meses]);
+    document.getElementById("out-banco").textContent = fmt(proyecciones.banco[meses]);
+    document.getElementById("out-jabes").textContent = fmt(proyecciones.jabesFx[meses]);
+
+    dibujarGrafico(meses);
+  }
+
+  document.querySelectorAll(".horizonte button").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      actualizarHorizonte(parseInt(btn.dataset.meses,10));
+    });
+  });
+
+  function dibujarGrafico(meses){
+    const labels = [];
+    for(let m=0;m<=meses;m++) labels.push(m===0 ? "Hoy" : m+"m");
+
+    const dataSin = proyecciones.sinInvertir.slice(0, meses+1);
+    const dataBanco = proyecciones.banco.slice(0, meses+1);
+    const dataJabes = proyecciones.jabesFx.slice(0, meses+1);
+
+    if(chart) chart.destroy();
+    const ctx = document.getElementById("grafico").getContext("2d");
+    chart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [
+          { label:"Jabes FX", data:dataJabes, borderColor:"#D4A537", backgroundColor:"rgba(212,165,55,.15)", fill:true, tension:.3 },
+          { label:"Banco", data:dataBanco, borderColor:"#33C7C0", backgroundColor:"transparent", borderDash:[4,4], tension:.3 },
+          { label:"Sin invertir", data:dataSin, borderColor:"#A9B4C4", backgroundColor:"transparent", borderDash:[2,3], tension:.1 }
+        ]
+      },
+      options: {
+        responsive:true,
+        plugins:{ legend:{ labels:{ color:"#F4F1E8" } } },
+        scales:{
+          x:{ ticks:{ color:"#A9B4C4" }, grid:{ color:"rgba(255,255,255,.06)" } },
+          y:{ ticks:{ color:"#A9B4C4", callback:function(v){return "$"+v.toLocaleString("en-US");} }, grid:{ color:"rgba(255,255,255,.06)" } }
+        }
+      }
+    });
+  }
+
+})();
+</script>
+
+</body>
+</html>
